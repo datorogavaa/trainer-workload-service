@@ -20,6 +20,7 @@
     <spring-cloud.version>2023.0.1</spring-cloud.version>
     <jjwt.version>0.12.5</jjwt.version>
     <byte-buddy.version>1.17.8</byte-buddy.version>
+    <cucumber.version>7.18.1</cucumber.version>
     <!-- Default so surefire works even when the JaCoCo agent is not run -->
     <jacocoArgLine></jacocoArgLine>
   </properties>
@@ -76,6 +77,29 @@
     <dependency>
       <groupId>org.springframework.security</groupId>
       <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-spring</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-junit-platform-engine</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-suite</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
