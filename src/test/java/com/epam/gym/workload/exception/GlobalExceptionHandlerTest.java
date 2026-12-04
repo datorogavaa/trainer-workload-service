@@ -2,74 +2,58 @@ package com.epam.gym.workload.exception;
 
 import com.epam.gym.workload.dto.ErrorResponse;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
+import org.springframework.validation.FieldError;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BeanPropertyBindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.core.MethodParameter;
-import org.springframework.http.HttpInputMessage;
-import org.springframework.mock.http.MockHttpInputMessage;
-
-import java.lang.reflect.Method;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
 
     @Test
-    void notFoundReturns404() {
-        ResponseEntity<ErrorResponse> response =
-                handler.notFound(new NotFoundException("Missing trainer"));
+    void mapsNotFoundTo404WithExceptionMessage() {
+        var response = handler.notFound(new NotFoundException("trainer missing"));
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertEquals("Missing trainer", response.getBody().message());
+        assertEquals(new ErrorResponse(404, "trainer missing"), response.getBody());
     }
 
     @Test
-    void invalidRequestReturnsFieldErrors() throws Exception {
-        BeanPropertyBindingResult bindingResult =
-                new BeanPropertyBindingResult(new Object(), "workloadRequest");
+    void mapsValidationErrorsToBadRequest() {
+        BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
         bindingResult.addError(new FieldError(
-                "workloadRequest", "trainerUsername", "must not be blank"));
-        Method method = TestController.class.getMethod("update", Object.class);
-        MethodParameter parameter = new MethodParameter(method, 0);
+                "request", "trainerUsername", null, false, null, null, "must not be blank"));
+        bindingResult.addError(new FieldError(
+                "request", "trainingDuration", null, false, null, null, "must be greater than 0"));
         MethodArgumentNotValidException exception =
-                new MethodArgumentNotValidException(parameter, bindingResult);
+                new MethodArgumentNotValidException(mock(MethodParameter.class), bindingResult);
 
-        ResponseEntity<ErrorResponse> response = handler.invalid(exception);
+        var response = handler.invalid(exception);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("trainerUsername: must not be blank", response.getBody().message());
+        assertEquals("trainerUsername: must not be blank; trainingDuration: must be greater than 0",
+                response.getBody().message());
     }
 
     @Test
-    void unreadableRequestReturns400() throws Exception {
-        HttpInputMessage input = new MockHttpInputMessage("not-json".getBytes());
-        Method method = TestController.class.getMethod("update", Object.class);
-        HttpMessageNotReadableException exception =
-                new HttpMessageNotReadableException("Malformed", input);
-
-        ResponseEntity<ErrorResponse> response = handler.unreadable(exception);
+    void mapsMalformedBodyToBadRequest() {
+        var response = handler.unreadable(new HttpMessageNotReadableException("bad json"));
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("Malformed request body", response.getBody().message());
+        assertEquals(new ErrorResponse(400, "Malformed request body"), response.getBody());
     }
 
     @Test
-    void genericExceptionReturns500() {
-        ResponseEntity<ErrorResponse> response =
-                handler.generic(new IllegalStateException("boom"));
+    void hidesUnexpectedExceptionDetails() {
+        var response = handler.generic(new IllegalStateException("internal detail"));
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertEquals("Internal server error", response.getBody().message());
-    }
-
-    private static class TestController {
-        public void update(Object request) {
-        }
+        assertEquals(new ErrorResponse(500, "Internal server error"), response.getBody());
     }
 }

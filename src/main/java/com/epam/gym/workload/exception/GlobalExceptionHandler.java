@@ -3,7 +3,6 @@ package com.epam.gym.workload.exception;
 import com.epam.gym.workload.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -45,6 +44,6 @@ public class GlobalExceptionHandler {
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message) {
         log.warn("[operation] failed status={} message={}", status.value(), message);
         return ResponseEntity.status(status)
-                .body(new ErrorResponse(MDC.get("transactionId"), status.value(), message));
+                .body(new ErrorResponse(status.value(), message));
     }
 }

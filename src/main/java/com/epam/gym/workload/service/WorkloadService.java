@@ -7,7 +7,7 @@ import com.epam.gym.workload.exception.NotFoundException;
 import com.epam.gym.workload.model.MonthSummary;
 import com.epam.gym.workload.model.TrainerWorkload;
 import com.epam.gym.workload.model.YearSummary;
-import com.epam.gym.workload.repository.WorkloadRepository;
+import com.epam.gym.workload.repository.TrainerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -20,25 +20,38 @@ public class WorkloadService {
 
     private static final Logger log = LoggerFactory.getLogger(WorkloadService.class);
 
-    private final WorkloadRepository repository;
+    private final TrainerRepository repository;
 
-    public WorkloadService(WorkloadRepository repository) {
+    public WorkloadService(TrainerRepository repository) {
         this.repository = repository;
     }
 
     public void process(WorkloadRequest request) {
-        log.info("[operation] updateWorkload trainer={} action={} date={} duration={}",
-                request.trainerUsername(), request.actionType(), request.trainingDate(), request.trainingDuration());
+        log.debug("[operation] updateWorkload trainer={} action={} date={} duration={}",
+                request.trainerUsername(), request.actionType(),
+                request.trainingDate(), request.trainingDuration());
 
-        repository.upsert(request.trainerUsername(), workload -> {
+        TrainerWorkload workload = repository.findByTrainerUsername(request.trainerUsername());
+
+        if (workload == null) {
+            if (request.actionType() == ActionType.DELETE) {
+                log.warn("[operation] DELETE ignored, no workload for trainer={}", request.trainerUsername());
+                return;                                   // წასაშლელი არაფერია
+            }
+            log.debug("[operation] trainer={} not found, creating new document", request.trainerUsername());
+            workload = new TrainerWorkload();
+            workload.setTrainerUsername(request.trainerUsername());
             workload.setTrainerFirstName(request.trainerFirstName());
             workload.setTrainerLastName(request.trainerLastName());
             workload.setTrainerStatus(request.isActive());
-            apply(workload, request.trainingDate(), request.trainingDuration(), request.actionType());
-            return workload;
-        });
+        }
 
-        log.info("[operation] updateWorkload completed for trainer={}", request.trainerUsername());
+        apply(workload, request.trainingDate(), request.trainingDuration(), request.actionType());
+        repository.save(workload);
+
+        log.info("[operation] updateWorkload completed trainer={} action={} date={} duration={}",
+                request.trainerUsername(), request.actionType(),
+                request.trainingDate(), request.trainingDuration());
     }
 
     public MonthlyHoursResponse getMonthlyHours(String username, int year, int month) {
@@ -54,8 +67,11 @@ public class WorkloadService {
     }
 
     public TrainerWorkload getWorkload(String username) {
-        return repository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("No workload found for trainer " + username));
+        TrainerWorkload workload = repository.findByTrainerUsername(username);
+        if (workload == null) {
+            throw new NotFoundException("No workload found for trainer " + username);
+        }
+        return workload;
     }
 
     private void apply(TrainerWorkload workload, LocalDate date, int duration, ActionType action) {
@@ -78,8 +94,8 @@ public class WorkloadService {
                 return;
             }
 
-            long updated = Math.max(0, month.getTrainingSummaryDuration() - duration);
-            if (updated == 0) {
+            long updated = month.getTrainingSummaryDuration() - duration;
+            if (updated <= 0) {
                 year.getMonths().remove(month);
                 if (year.getMonths().isEmpty()) {
                     workload.getYears().remove(year);
@@ -90,6 +106,7 @@ public class WorkloadService {
             return;
         }
 
+        // ActionType.ADD
         YearSummary year = workload.getYears().stream()
                 .filter(y -> y.getYear() == date.getYear())
                 .findFirst()

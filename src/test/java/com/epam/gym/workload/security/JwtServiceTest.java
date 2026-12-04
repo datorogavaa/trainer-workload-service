@@ -1,12 +1,12 @@
 package com.epam.gym.workload.security;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Encoders;
 import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
+import javax.crypto.SecretKey;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,42 +14,44 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JwtServiceTest {
 
-    private final javax.crypto.SecretKey signingKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
-    private final JwtService service = new JwtService(Encoders.BASE64.encode(signingKey.getEncoded()));
+    private static final SecretKey KEY = Keys.hmacShaKeyFor(
+            "a-test-secret-key-that-is-at-least-32-bytes-long".getBytes());
+    private JwtService service;
 
-    @Test
-    void returnsSubjectForValidToken() {
-        String token = Jwts.builder()
-                .subject("service-user")
-                .signWith(signingKey)
-                .compact();
-
-        assertEquals("service-user", service.validateAndGetSubject(token).orElseThrow());
+    @BeforeEach
+    void setUp() {
+        service = new JwtService(Encoders.BASE64.encode(KEY.getEncoded()));
     }
 
     @Test
-    void rejectsMalformedToken() {
-        assertTrue(service.validateAndGetSubject("not-a-jwt").isEmpty());
+    void returnsSubjectForValidSignedToken() {
+        String token = Jwts.builder().subject("workload-client").signWith(KEY).compact();
+
+        assertEquals("workload-client", service.validateAndGetSubject(token).orElseThrow());
+    }
+
+    @Test
+    void rejectsTokenSignedWithDifferentKey() {
+        SecretKey otherKey = Keys.hmacShaKeyFor(
+                "another-test-secret-that-is-at-least-32-bytes-long".getBytes());
+        String token = Jwts.builder().subject("workload-client").signWith(otherKey).compact();
+
+        assertTrue(service.validateAndGetSubject(token).isEmpty());
     }
 
     @Test
     void rejectsExpiredToken() {
         String token = Jwts.builder()
-                .subject("service-user")
-                .expiration(Date.from(Instant.now().minusSeconds(1)))
-                .signWith(signingKey)
+                .subject("workload-client")
+                .expiration(new Date(0))
+                .signWith(KEY)
                 .compact();
 
         assertTrue(service.validateAndGetSubject(token).isEmpty());
     }
 
     @Test
-    void rejectsTokenSignedWithAnotherKey() {
-        String token = Jwts.builder()
-                .subject("service-user")
-                .signWith(Keys.secretKeyFor(SignatureAlgorithm.HS256))
-                .compact();
-
-        assertTrue(service.validateAndGetSubject(token).isEmpty());
+    void rejectsMalformedToken() {
+        assertTrue(service.validateAndGetSubject("not-a-jwt").isEmpty());
     }
 }

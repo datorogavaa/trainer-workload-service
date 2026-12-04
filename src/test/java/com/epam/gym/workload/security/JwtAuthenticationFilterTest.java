@@ -1,27 +1,25 @@
 package com.epam.gym.workload.security;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.io.Encoders;
-import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import javax.crypto.SecretKey;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class JwtAuthenticationFilterTest {
 
-    private final SecretKey signingKey = Keys.secretKeyFor(SignatureAlgorithm.HS256);
-    private final JwtService jwtService =
-            new JwtService(Encoders.BASE64.encode(signingKey.getEncoded()));
+    private final JwtService jwtService = mock(JwtService.class);
     private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtService);
 
     @AfterEach
@@ -30,41 +28,44 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    void validBearerTokenSetsAuthenticatedPrincipal() throws Exception {
-        String token = Jwts.builder()
-                .subject("service-user")
-                .signWith(signingKey)
-                .compact();
+    void authenticatesBearerTokenWithServiceAuthorities() throws Exception {
+        when(jwtService.validateAndGetSubject("valid-token")).thenReturn(Optional.of("client"));
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", "Bearer " + token);
-        MockHttpServletResponse response = new MockHttpServletResponse();
+        request.addHeader("Authorization", "Bearer valid-token");
+        FilterChain chain = mock(FilterChain.class);
 
-        filter.doFilter(request, response, (req, res) -> assertNotNull(
-                SecurityContextHolder.getContext().getAuthentication()));
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
 
-        assertEquals("service-user",
-                SecurityContextHolder.getContext().getAuthentication().getPrincipal());
-        assertTrue(SecurityContextHolder.getContext().getAuthentication()
-                .getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SERVICE")));
+        UsernamePasswordAuthenticationToken authentication =
+                (UsernamePasswordAuthenticationToken) SecurityContextHolder.getContext().getAuthentication();
+        assertEquals("client", authentication.getPrincipal());
+        assertEquals(2, authentication.getAuthorities().size());
+        verify(chain).doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
-    void missingBearerTokenLeavesContextUnauthenticated() throws Exception {
+    void ignoresMissingOrNonBearerAuthorizationHeaderAndContinuesChain() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpServletResponse response = new MockHttpServletResponse();
+        request.addHeader("Authorization", "Basic credentials");
+        FilterChain chain = mock(FilterChain.class);
 
-        filter.doFilter(request, response, (req, res) -> assertNull(
-                SecurityContextHolder.getContext().getAuthentication()));
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(jwtService, never()).validateAndGetSubject(org.mockito.ArgumentMatchers.anyString());
+        verify(chain).doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
-    void invalidBearerTokenLeavesContextUnauthenticated() throws Exception {
+    void invalidBearerTokenDoesNotAuthenticateAndContinuesChain() throws Exception {
+        when(jwtService.validateAndGetSubject("bad-token")).thenReturn(Optional.empty());
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", "Bearer invalid-token");
-        MockHttpServletResponse response = new MockHttpServletResponse();
+        request.addHeader("Authorization", "Bearer bad-token");
+        FilterChain chain = mock(FilterChain.class);
 
-        filter.doFilter(request, response, (req, res) -> assertNull(
-                SecurityContextHolder.getContext().getAuthentication()));
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(chain).doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 }
