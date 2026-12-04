@@ -25,13 +25,13 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void notFoundReturnsNotFoundResponseWithTransactionId() {
+    void notFoundReturnsNotFoundResponseWithoutTransactionId() {
         org.slf4j.MDC.put("transactionId", "tx-1");
 
         var response = handler.notFound(new NotFoundException("Trainer not found"));
 
         assertEquals(404, response.getStatusCode().value());
-        assertEquals(new ErrorResponse("tx-1", 404, "Trainer not found"), response.getBody());
+        assertEquals(new ErrorResponse(404, "Trainer not found"), response.getBody());
     }
 
     @Test

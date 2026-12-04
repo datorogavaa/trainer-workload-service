@@ -29,14 +29,19 @@ public class WorkloadMessageListener {
                 ? txId
                 : UUID.randomUUID().toString();
 
+        String previousTxId = MDC.get(TRANSACTION_ID_KEY);
         MDC.put(TRANSACTION_ID_KEY, resolvedTxId);
         try {
             validate(request);
-            log.info("[txId={}] [operation] received workload update trainer={} action={}",
-                    resolvedTxId, request.trainerUsername(), request.actionType());
+            log.debug("[operation] received workload update trainer={} action={}",
+                    request.trainerUsername(), request.actionType());
             service.process(request);
         } finally {
-            MDC.remove(TRANSACTION_ID_KEY);
+            if (previousTxId == null) {
+                MDC.remove(TRANSACTION_ID_KEY);
+            } else {
+                MDC.put(TRANSACTION_ID_KEY, previousTxId);
+            }
         }
     }
 

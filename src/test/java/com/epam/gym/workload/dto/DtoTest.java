@@ -24,8 +24,8 @@ class DtoTest {
 
     @Test
     void responseDtosExposeTheirValues() {
-        assertEquals(new ErrorResponse("tx-1", 400, "bad"),
-                new ErrorResponse("tx-1", 400, "bad"));
+        assertEquals(new ErrorResponse(400, "bad"),
+                new ErrorResponse(400, "bad"));
         assertEquals(new MonthlyHoursResponse("john.doe", 2026, 1, 60),
                 new MonthlyHoursResponse("john.doe", 2026, 1, 60));
     }

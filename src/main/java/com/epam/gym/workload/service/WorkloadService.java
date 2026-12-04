@@ -27,7 +27,7 @@ public class WorkloadService {
     }
 
     public void process(WorkloadRequest request) {
-        log.info("[operation] updateWorkload trainer={} action={} date={} duration={}",
+        log.debug("[operation] updateWorkload trainer={} action={} date={} duration={}",
                 request.trainerUsername(), request.actionType(),
                 request.trainingDate(), request.trainingDuration());
 
@@ -49,7 +49,9 @@ public class WorkloadService {
         apply(workload, request.trainingDate(), request.trainingDuration(), request.actionType());
         repository.save(workload);
 
-        log.info("[operation] updateWorkload completed for trainer={}", request.trainerUsername());
+        log.info("[operation] updateWorkload completed trainer={} action={} date={} duration={}",
+                request.trainerUsername(), request.actionType(),
+                request.trainingDate(), request.trainingDuration());
     }
 
     public MonthlyHoursResponse getMonthlyHours(String username, int year, int month) {
