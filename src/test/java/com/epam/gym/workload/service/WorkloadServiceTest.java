@@ -2,7 +2,6 @@ package com.epam.gym.workload.service;
 
 import com.epam.gym.workload.dto.ActionType;
 import com.epam.gym.workload.dto.WorkloadRequest;
-import com.epam.gym.workload.exception.NotFoundException;
 import com.epam.gym.workload.repository.InMemoryWorkloadRepository;
 import org.junit.jupiter.api.Test;
 
@@ -36,8 +35,12 @@ class WorkloadServiceTest {
     }
 
     @Test
-    void unknownTrainerIsNotFound() {
-        assertThrows(NotFoundException.class, () -> service.getMonthlyHours("nobody", 2026, 1));
+    void unknownTrainerReturnsEmptyWorkloadAndZeroMonthlyHours() {
+        var workload = service.getWorkload("nobody");
+
+        assertEquals("nobody", workload.getTrainerUsername());
+        assertTrue(workload.getYears().isEmpty());
+        assertEquals(0, service.getMonthlyHours("nobody", 2026, 1).trainingSummaryDuration());
     }
 
     @Test

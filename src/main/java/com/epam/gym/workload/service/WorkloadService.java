@@ -3,7 +3,6 @@ package com.epam.gym.workload.service;
 import com.epam.gym.workload.dto.ActionType;
 import com.epam.gym.workload.dto.MonthlyHoursResponse;
 import com.epam.gym.workload.dto.WorkloadRequest;
-import com.epam.gym.workload.exception.NotFoundException;
 import com.epam.gym.workload.model.MonthSummary;
 import com.epam.gym.workload.model.TrainerWorkload;
 import com.epam.gym.workload.model.YearSummary;
@@ -55,7 +54,7 @@ public class WorkloadService {
 
     public TrainerWorkload getWorkload(String username) {
         return repository.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("No workload found for trainer " + username));
+                .orElseGet(() -> new TrainerWorkload(username));
     }
 
     private void apply(TrainerWorkload workload, LocalDate date, int duration, ActionType action) {
