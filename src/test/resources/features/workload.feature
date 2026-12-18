@@ -58,12 +58,12 @@ Feature: Trainer workload service
     Then the response status is 400
     And the response field "/message" is "Malformed request body"
 
-  Scenario Outline: Workload endpoints require a valid token
+  Scenario Outline: Only authenticated clients can access workloads
     Given authentication is "<authentication>"
     When I send a workload update "ADD" on "2026-01-03" for 60 minutes
-    Then the response status is 401
+    Then the workload request is rejected because the client is unauthenticated
     When I request "/api/trainers/{trainer}/workloads"
-    Then the response status is 401
+    Then the workload request is rejected because the client is unauthenticated
 
     Examples:
       | authentication |

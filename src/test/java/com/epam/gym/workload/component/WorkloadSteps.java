@@ -113,6 +113,11 @@ public class WorkloadSteps {
         assertEquals(expectedStatus, response.getStatusCode().value());
     }
 
+    @Then("the workload request is rejected because the client is unauthenticated")
+    public void workloadRequestIsRejectedBecauseClientIsUnauthenticated() {
+        assertEquals(401, response.getStatusCode().value());
+    }
+
     @Then("the response field {string} is {string}")
     public void responseFieldIs(String pointer, String expected) throws Exception {
         JsonNode value = responseBody().at(pointer.replace("{trainer}", trainer));
